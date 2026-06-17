@@ -80,6 +80,29 @@ wired LAN, use PTP (`linuxptp`) instead of NTP.
 
 ## The fleet
 
+```mermaid
+graph LR
+    subgraph LAN["🏠 LAN — 10.0.0.0/24 (multicast discovery)"]
+        DESKTOP["🖥️ Linux Desktop<br/>lisc-frank · x86_64<br/>10.0.0.221 · ts 100.101.70.90<br/><b>time master + discovery server</b>"]
+        RASPI["🤖 Raspberry Pi 4<br/><b>myCobot Pro 630</b><br/>10.0.0.27 · ts 100.124.53.41<br/>robot controller (LinuxCNC HAL)"]
+    end
+    SPARK["⚡ DGX Spark<br/>arm64 · ts 100.86.204.46<br/>MPC / trajectory optimization"]
+
+    DESKTOP <==>|"shared topic /ros2node/heartbeat<br/>LAN multicast"| RASPI
+    DESKTOP <==>|"shared topics<br/>Tailscale + FastDDS<br/>discovery server :11811"| SPARK
+    DESKTOP -. "NTP clock sync" .-> RASPI
+    DESKTOP -. "NTP clock sync (Tailscale)" .-> SPARK
+
+    classDef master fill:#1f6feb,stroke:#0b3d91,color:#fff;
+    classDef peer fill:#238636,stroke:#0f5323,color:#fff;
+    class DESKTOP master;
+    class RASPI,SPARK peer;
+```
+
+Solid arrows = shared ROS 2 topics (DDS); dotted arrows = clock synchronization.
+The desktop is the hub: **time master** (chrony/NTP) and **FastDDS discovery
+server** for any peer reachable only over Tailscale.
+
 | Machine | Role | Address |
 |---------|------|---------|
 | lisc-frank (this PC, x86_64) | time master + discovery server | `100.101.70.90` / LAN `10.0.0.221` |
